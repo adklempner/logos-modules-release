@@ -1,8 +1,7 @@
 ; Module submodule set for this catalog.
 ;
 ; This file starts empty. Add each module you want to publish as a git
-; submodule under `submodules/`. The easiest way is the helper script,
-; which also generates the matching per-module release workflow:
+; submodule under `submodules/`. The easiest way is the helper script:
 ;
 ;   ./scripts/add-module.sh https://github.com/<owner>/<repo>
 ;
@@ -10,11 +9,10 @@
 ;
 ;   git submodule add https://github.com/<owner>/<repo> submodules/<repo>
 ;
-; `release-all.yml` discovers modules by reading the `path = submodules/*`
-; entries in this file, so you never maintain a build matrix by hand.
-; A submodule that holds several modules in subdirectories lists each one
-; as a `module = <dir>` line; release-all then builds
-; submodules/<repo>/<dir> for each instead of the submodule root.
+; No workflow or build matrix lists the modules. The Jenkins release pipeline
+; (ci/combined.Jenkinsfile) releases every `submodules/<dir>` that has a
+; metadata.json at its root, and `pr-build.yml` builds the submodules a PR
+; changes, read from the `path = submodules/*` entries in this file.
 ;
 ; After cloning a fork, materialise the submodule working trees with:
 ;

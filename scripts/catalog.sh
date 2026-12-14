@@ -14,11 +14,10 @@
 # Usage:
 #   ./scripts/catalog.sh <command> [args] [--watch]
 #
+# Releases are not here: they go through Jenkins (see "Releasing a
+# module" in README.md).
+#
 # Commands:
-#   release [<module>] [--force]
-#                         Trigger release-<module>.yml. With no <module>,
-#                         list the modules this catalog publishes.
-#   release-all [--force] Trigger release-all.yml (re)release every module.
 #   rebuild-index [--force]
 #                         Trigger rebuild-index.yml (regenerate index.json;
 #                         --force skips reusing the published index).
@@ -30,22 +29,17 @@
 #   status                Show recent workflow runs for this repo.
 #   watch [<run-id>]      Follow a run to completion (latest run if no id).
 #
-#   --watch  on release / release-all / rebuild-index / unpublish: follow
-#            the run that was just triggered through to completion.
-#   --force  on release / release-all: Force build — replace the current
-#            published release if it has the same version (otherwise an
-#            already-published version is skipped). On rebuild-index: force a
-#            full rescan instead of reusing unchanged entries from the index.
+#   --watch  on rebuild-index / unpublish: follow the run that was just
+#            triggered through to completion.
+#   --force  on rebuild-index: force a full rescan instead of reusing
+#            unchanged entries from the index.
 #
 # Environment:
 #   GH_REPO  Drive this repo instead of the one 'origin' points at, as
 #            [HOST/]OWNER/REPO.
 #
 # Examples:
-#   ./scripts/catalog.sh release logos-chat-module
-#   ./scripts/catalog.sh release logos-chat-module --force
-#   ./scripts/catalog.sh release-all --watch
-#   ./scripts/catalog.sh rebuild-index
+#   ./scripts/catalog.sh rebuild-index --watch
 #   ./scripts/catalog.sh unpublish logos-chat-module --dry-run
 #   ./scripts/catalog.sh unpublish logos-chat-module 1.2.3
 #   ./scripts/catalog.sh status
@@ -95,13 +89,18 @@ if [ "${#ARGS[@]}" -eq 0 ]; then
 fi
 CMD="${ARGS[0]}"
 
+case "$CMD" in
+  release|release-all)
+    die "releases go through Jenkins: merge a PR to main that bumps the module's metadata.json version (see \"Releasing a module\" in README.md)" ;;
+esac
+
 # ── preflight ─────────────────────────────────────────────────────────
 command -v gh >/dev/null 2>&1 \
   || die "the GitHub CLI ('gh') is not installed — see https://cli.github.com"
 gh auth status >/dev/null 2>&1 \
   || die "not logged in to GitHub — run 'gh auth login' first"
-[ -f "${WORKFLOW_DIR}/_release-module.yml" ] \
-  || die "not a Logos catalog repo (no ${WORKFLOW_DIR}/_release-module.yml) — run from a clone of logos-modules-release-base or a fork"
+[ -f "${WORKFLOW_DIR}/unpublish.yml" ] \
+  || die "not a Logos catalog repo (no ${WORKFLOW_DIR}/unpublish.yml) — run from a clone of logos-modules-release or a fork"
 
 # ── target repo ───────────────────────────────────────────────────────
 # Never let `gh` choose the repo. It resolves against every remote in the
@@ -162,20 +161,6 @@ echo "==> catalog repo: ${REPO}  (from ${REPO_SOURCE})"
 
 # ── helpers ───────────────────────────────────────────────────────────
 
-# Module names with a per-module release workflow: release-<module>.yml,
-# excluding the umbrella release-all.yml and the .template.
-list_modules() {
-  local f name
-  for f in "${WORKFLOW_DIR}"/release-*.yml; do
-    [ -e "$f" ] || continue          # nullglob-safe: no matches -> skip
-    name="$(basename "$f")"
-    name="${name#release-}"
-    name="${name%.yml}"
-    [ "$name" = "all" ] && continue
-    echo "$name"
-  done
-}
-
 # Newest run id for a workflow file, or empty if none yet.
 latest_run_id() {
   gh run list --repo "$REPO" --workflow "$1" --limit 1 \
@@ -224,40 +209,6 @@ run_workflow() {
 
 # ── commands ──────────────────────────────────────────────────────────
 case "$CMD" in
-  release)
-    MODULE="${ARGS[1]:-}"
-    if [ -z "$MODULE" ]; then
-      echo "Modules in this catalog (pass one to 'release'):"
-      mods="$(list_modules)"
-      if [ -z "$mods" ]; then
-        echo "  (none — add one with ./scripts/add-module.sh)"
-      else
-        echo "$mods" | sed 's/^/  /'
-      fi
-      exit 0
-    fi
-    WF="release-${MODULE}.yml"
-    if [ ! -f "${WORKFLOW_DIR}/${WF}" ]; then
-      echo "error: no release workflow for '${MODULE}'." >&2
-      echo "known modules:" >&2
-      list_modules | sed 's/^/  /' >&2
-      exit 1
-    fi
-    if [ "$FORCE" = "1" ]; then
-      run_workflow "$WF" -f "force_build=true"
-    else
-      run_workflow "$WF"
-    fi
-    ;;
-
-  release-all)
-    if [ "$FORCE" = "1" ]; then
-      run_workflow "release-all.yml" -f "force_build=true"
-    else
-      run_workflow "release-all.yml"
-    fi
-    ;;
-
   rebuild-index)
     if [ "$FORCE" = "1" ]; then
       run_workflow "rebuild-index.yml" -f "full_rebuild=true"

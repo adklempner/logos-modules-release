@@ -170,21 +170,18 @@ Published versions are **immutable**: the pipeline skips anything already
 fully released, so changing a module's content without bumping its version
 ships nothing.
 
-### GitHub Actions fallback (temporary, unsigned)
+Jenkins is the only release path. The signing key exists only there, so
+this repo has no GitHub Actions workflow that publishes a module release.
 
-While the Jenkins runners are down, a module can be released from the
-Actions tab instead: `Release <module>` for one module, or **Release all
-modules** for every one (`./scripts/catalog.sh release <module>` /
-`release-all` do the same from a shell). These run only when triggered by
-hand and publish the same `<name>-v<version>` release, **unsigned**: the
-signing key exists only in Jenkins. A version that is already published is
-skipped, so signed releases are left alone; **Force build** replaces one with
-an unsigned build.
+### Re-signing a published version
 
-When Jenkins is back, re-release every version the fallback published, so
-it is signed: run the Jenkins pipeline with those modules in `MODULES` and
-`SKIP_IF_PUBLISHED` off. With it on, Jenkins treats them as already released
-and they stay unsigned.
+Jenkins builds the version each module's `metadata.json` declares on
+`main`, so only that version can be re-signed. Either unpublish it (below)
+and let the next merge to `main` publish it again, or run the pipeline
+with the module's submodule directory (e.g. `logos-delivery-module`) in
+`MODULES`, `SKIP_IF_PUBLISHED` off and `PUBLISH` on. With
+`SKIP_IF_PUBLISHED` on, Jenkins treats the version as already released and
+leaves it as it is.
 
 ## Unpublishing a module or version
 
