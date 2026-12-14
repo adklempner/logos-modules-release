@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Add a Logos module to this catalog: registers it as a git submodule
-# under submodules/ and generates the matching per-module release
-# workflow from .github/workflows/release-module.yml.template.
+# under submodules/. Releases go through Jenkins (see "Releasing a module"
+# in README.md); there is no per-module workflow to generate.
 #
 # Usage:
 #   ./scripts/add-module.sh <git-url> [submodule-name] [branch]
@@ -12,9 +12,9 @@
 #
 # After running:
 #   - review `git status`
-#   - commit (.gitmodules, submodules/<name>, the new workflow file)
-#   - push, then trigger "Release <name>" from the Actions tab
-#     (or run the umbrella "Release all modules")
+#   - add the module to the README table
+#   - commit (.gitmodules, submodules/<name>) and open a PR to main;
+#     Jenkins publishes the metadata.json version, signed, on merge
 
 set -euo pipefail
 
@@ -34,11 +34,9 @@ fi
 BRANCH="${3:-}"
 
 PATH_REL="submodules/${NAME}"
-TEMPLATE=".github/workflows/release-module.yml.template"
-WORKFLOW=".github/workflows/release-${NAME}.yml"
 
-if [ ! -f "${TEMPLATE}" ]; then
-  echo "error: ${TEMPLATE} not found — run from a fork of logos-modules-release-base" >&2
+if [ ! -f ci/combined.Jenkinsfile ]; then
+  echo "error: not a Logos catalog repo (no ci/combined.Jenkinsfile)" >&2
   exit 1
 fi
 
@@ -54,21 +52,14 @@ else
   git submodule add "${URL}" "${PATH_REL}"
 fi
 
-echo "==> generating ${WORKFLOW}"
-sed "s/__MODULE__/${NAME}/g" "${TEMPLATE}" > "${WORKFLOW}"
-
 cat <<EOF
 
-Done. Next:
+Done. Next, add ${NAME} to the README table, then:
 
-  git add .gitmodules "${PATH_REL}" "${WORKFLOW}"
+  git add .gitmodules "${PATH_REL}" README.md
   git commit -m "Add ${NAME}"
-  git push
 
-Then publish it:
-  - Actions tab → "Release ${NAME}" → Run workflow
-  - or run "Release all modules" to (re)publish everything
-
-A new release is cut whenever you bump the submodule pointer
-(and thereby its metadata.json#version) and re-run the workflow.
+and open a PR to main. On merge, Jenkins builds, signs and publishes
+the version in its metadata.json. Later releases: a PR that bumps the
+submodule commit and that version.
 EOF
