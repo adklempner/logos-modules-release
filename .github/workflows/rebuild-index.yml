@@ -64,7 +64,7 @@ jobs:
 
   rebuild:
     needs: wait-for-assets
-    uses: logos-co/logos-modules-release-action/.github/workflows/rebuild-index.yml@635524a160cb485fb59ddb602a59bbe3546bba9a # feat/index-on-storage (#36); @v1 once it is released
+    uses: logos-co/logos-modules-release-action/.github/workflows/rebuild-index.yml@v1.14
     with:
       full_rebuild: ${{ inputs.full_rebuild == true }}
       cache_environment: ${{ vars.ATTIC_ENDPOINT && 'public-cache' || '' }}
